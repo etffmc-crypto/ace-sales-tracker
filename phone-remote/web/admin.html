@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Remote</title>
+<style>
+:root{--bg:#0b0b12;--panel:#15151f;--line:#2a2a3a;--text:#f2f1f7;--muted:#9a98ad;--accent:#8b5cf6;--ok:#34d399;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:36px 24px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{margin:0;font-size:28px;letter-spacing:-.02em}h2{margin:0 0 10px;font-size:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.muted{color:var(--muted)}.small{font-size:13.5px}
+button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:12px;padding:11px 18px;cursor:pointer}
+button.ghost{background:#1d1d2a;border:1px solid var(--line)}button.danger{background:#3a1620;border:1px solid #6b2434;color:#fecaca}
+.qr{background:#fff;border-radius:14px;padding:10px;width:260px;height:260px;display:block;margin:14px auto}
+.code{font-size:40px;font-weight:700;letter-spacing:.22em;text-align:center;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;background:#1d1d2a;font-size:14px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.warn{border-color:#7a5a12;background:#2a2008;color:#fde68a}.warn a{color:#fff}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li:last-child{border:0}code{background:#1d1d2a;padding:2px 7px;border-radius:6px;font-size:14px;word-break:break-all}
+.ok{color:var(--ok);font-weight:700;text-align:center;font-size:20px;padding:30px 0}
+ol{padding-left:20px;margin:8px 0}ol li{display:list-item;border:0;padding:3px 0}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><div><h1>Phone Remote</h1><div class="muted" id="sub">Starting…</div></div><button class="danger" id="stop">Stop and close</button></header>
+<div class="card warn" id="problem" style="grid-column:1/-1" hidden></div>
+<div class="card">
+  <h2>Pair a phone</h2>
+  <div id="pairIdle"><p class="muted">You only do this once per phone. After that the phone connects by itself, no codes.</p><button id="newCode">Show pairing code</button></div>
+  <div id="pairLive" hidden>
+    <ol class="muted small"><li>Make sure Tailscale is on, on the phone.</li><li>Point the phone camera at this code and open the link.</li></ol>
+    <img class="qr" id="qr" alt="Pairing QR code">
+    <div class="muted small" style="text-align:center">Already have the app? Add a PC, then type</div>
+    <div class="code" id="code"></div>
+    <div class="muted small" style="text-align:center" id="left"></div>
+  </div>
+  <div id="pairDone" class="ok" hidden>Phone paired ✓</div>
+</div>
+<div class="card">
+  <h2>This PC</h2>
+  <p><span class="pill"><span class="dot"></span><span id="mode"></span></span></p>
+  <p class="muted small">Address for your phone</p><p><code id="url">…</code></p>
+  <p class="muted small" id="conn"></p>
+  <h2 style="margin-top:22px">Paired phones</h2>
+  <ul id="devs"></ul>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const j=async(p,o)=>(await fetch(p,o)).json();
+let expires=0,pairedBase=null;
+async function refresh(){
+  try{
+    const s=await j('/api/status');
+    $('sub').textContent='Running on '+s.name+' · version '+s.version;
+    $('mode').textContent=s.mode; $('url').textContent=s.url||'not reachable yet';
+    $('conn').textContent=s.connected?('Connected now: '+s.connected):'No phone connected. Stops by itself after 20 idle minutes.';
+    $('problem').hidden=!s.problem;
+    if(s.problem)$('problem').innerHTML=s.problem.replace(/</g,'&lt;')+(s.fixUrl?' <a target="_blank" href="'+s.fixUrl+'">Open the one-time setup page</a>, then press Stop and start Phone Remote again.':'');
+    const d=await j('/api/devices');
+    $('devs').innerHTML=d.devices.length?'':'<li class="muted">None yet</li>';
+    for(const x of d.devices){const li=document.createElement('li');const sp=document.createElement('span');sp.textContent=x.name+' · last used '+new Date(x.lastSeen).toLocaleDateString();const b=document.createElement('button');b.className='ghost';b.textContent='Remove';b.onclick=async()=>{if(confirm('Remove '+x.name+'?')){await fetch('/api/devices?remove='+encodeURIComponent(x.id),{method:'POST'});refresh()}};li.append(sp,b);$('devs').append(li)}
+    if(pairedBase===null)pairedBase=d.lastPaired;
+    if(d.lastPaired>pairedBase){pairedBase=d.lastPaired;expires=0;$('pairLive').hidden=true;$('pairDone').hidden=false;setTimeout(()=>{$('pairDone').hidden=true;$('pairIdle').hidden=false},6000)}
+  }catch(e){$('sub').textContent='Stopped. Nothing is running. You can close this tab.';$('stop').hidden=true}
+  if(expires){const s=Math.max(0,Math.round((expires-Date.now())/1000));$('left').textContent='Code is good for '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s){expires=0;$('pairLive').hidden=true;$('pairIdle').hidden=false}}
+}
+$('newCode').onclick=async()=>{
+  const c=await j('/api/code',{method:'POST'});
+  expires=c.expires;$('code').textContent=c.code;
+  $('qr').hidden=!c.link; if(c.link)$('qr').src='/qr.png?d='+encodeURIComponent(c.link);
+  $('pairIdle').hidden=true;$('pairDone').hidden=true;$('pairLive').hidden=false;refresh();
+};
+$('stop').onclick=async()=>{if(confirm('Stop Phone Remote on this PC?')){await fetch('/api/stop',{method:'POST'});setTimeout(refresh,600)}};
+refresh();setInterval(refresh,1000);
+if(location.hash==='#pair')$('newCode').click();
+</script></body></html>

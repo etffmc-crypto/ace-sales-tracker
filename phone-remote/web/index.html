@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Phone Remote</title>
+<meta name="theme-color" content="#0b0b12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Remote">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Face ID / fingerprint lock -->
+  <section id="lock" class="screen" hidden>
+    <div class="center">
+      <div class="logo"></div>
+      <h1>Phone Remote</h1>
+      <p class="muted">Locked</p>
+      <button id="unlockBtn" class="btn primary big">Unlock</button>
+    </div>
+  </section>
+
+  <!-- PC picker -->
+  <section id="home" class="screen" hidden>
+    <header class="homeHead">
+      <div>
+        <h1>Your PCs</h1>
+        <p class="muted" id="homeSub">Tap a PC to take control</p>
+      </div>
+      <button id="homeSettings" class="iconBtn" aria-label="Settings"></button>
+    </header>
+    <div id="pcList"></div>
+    <div id="homeEmpty" class="empty" hidden>
+      <h2>No PC paired yet</h2>
+      <p>On your PC, open <b>Phone Remote</b> and choose <b>Pair a phone</b>. Then scan the QR code with this phone's camera.</p>
+    </div>
+    <button id="addPc" class="btn ghost wide">+ Add a PC</button>
+    <p class="muted small foot" id="homeFoot"></p>
+  </section>
+
+  <!-- Remote control -->
+  <section id="remote" class="screen" hidden>
+    <header id="strip">
+      <button id="backBtn" class="iconBtn" aria-label="Back to PCs"></button>
+      <div class="stripName"><span id="dot" class="dot"></span><span id="pcName">PC</span><span id="chip" class="chip" hidden>Protected screen</span></div>
+      <span id="ms" class="muted small"></span>
+    </header>
+
+    <div id="view">
+      <div id="stage">
+        <canvas id="cv" width="16" height="9"></canvas>
+        <div id="cursor"></div>
+      </div>
+      <div id="overlay"><div class="spinner"></div><p id="overlayText">Connecting…</p><button id="overlayBtn" class="btn ghost" hidden>Back to PCs</button></div>
+      <div id="banner" hidden></div>
+      <div id="zoomTag" hidden></div>
+    </div>
+
+    <nav id="dock">
+      <button data-act="kb"><i data-ic="kb"></i><span>Keyboard</span></button>
+      <button data-act="mode"><i data-ic="pad" id="modeIc"></i><span id="modeLabel">Trackpad</span></button>
+      <button data-act="zoom"><i data-ic="zoom"></i><span id="zoomLabel">Fit</span></button>
+      <button data-act="mon" id="monBtn" hidden><i data-ic="mon"></i><span id="monLabel">Screen 1</span></button>
+      <button data-act="clip"><i data-ic="clip"></i><span>Clipboard</span></button>
+      <button data-act="more"><i data-ic="more"></i><span>More</span></button>
+    </nav>
+
+    <div id="pad">
+      <div id="padArea"><span class="padHint">Trackpad<small>Tap to click · two fingers to scroll<br>Two-finger tap or hold for right-click<br>Tap, then drag to move things</small></span></div>
+      <div id="padBtns"><button id="padL" aria-label="Left button"></button><button id="padR" aria-label="Right button"></button></div>
+    </div>
+
+    <div id="kb" hidden>
+      <div id="kbRow"></div>
+      <textarea id="kbin" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter" aria-label="Keyboard input"></textarea>
+    </div>
+  </section>
+
+  <!-- sheets -->
+  <div id="scrim" hidden></div>
+
+  <div class="sheet" id="sheet-more" hidden>
+    <div class="grab"></div>
+    <h2>More</h2>
+    <label class="row">Picture
+      <div class="seg" id="segQuality"><button data-v="fast">Fast</button><button data-v="bal">Balanced</button><button data-v="sharp">Sharp</button></div>
+    </label>
+    <label class="row">Pointer speed <input id="speed" type="range" min="0.4" max="2.4" step="0.1"></label>
+    <label class="row">Natural scrolling <input id="natural" type="checkbox" class="sw"></label>
+    <label class="row" id="lockRow">Lock app with Face ID / fingerprint <input id="lockSw" type="checkbox" class="sw"></label>
+    <div class="grid2">
+      <button class="btn ghost" data-do="cad">Ctrl + Alt + Del</button>
+      <button class="btn ghost" data-do="lockpc">Lock the PC</button>
+      <button class="btn ghost" data-do="switch">Switch PC</button>
+      <button class="btn ghost" data-do="refresh">Refresh picture</button>
+    </div>
+    <button class="btn danger wide" data-do="end">End session and close on PC</button>
+    <p class="muted small">Ending the session stops Phone Remote on the PC. To use it again, ask Jarvis to open it.</p>
+  </div>
+
+  <div class="sheet" id="sheet-clip" hidden>
+    <div class="grab"></div>
+    <h2>Clipboard and text</h2>
+    <textarea id="clipText" rows="4" placeholder="Type or dictate here, or paste from your phone"></textarea>
+    <div class="grid2">
+      <button class="btn primary" data-do="typeText">Type it on the PC</button>
+      <button class="btn ghost" data-do="setClip">Put on PC clipboard</button>
+      <button class="btn ghost" data-do="pastePhone">Paste from phone</button>
+      <button class="btn ghost" data-do="getClip">Get PC clipboard</button>
+    </div>
+    <button class="btn ghost wide" data-do="copyPhone" id="copyPhone" hidden>Copy to phone</button>
+  </div>
+
+  <div class="sheet" id="sheet-mon" hidden>
+    <div class="grab"></div>
+    <h2>Screens</h2>
+    <div id="monList"></div>
+  </div>
+
+  <div class="sheet" id="sheet-settings" hidden>
+    <div class="grab"></div>
+    <h2>Settings</h2>
+    <label class="row" id="lockRow2">Lock app with Face ID / fingerprint <input id="lockSw2" type="checkbox" class="sw"></label>
+    <label class="row">Connect to my last PC automatically <input id="autoSw" type="checkbox" class="sw"></label>
+    <div id="forgetList"></div>
+    <p class="muted small" id="about"></p>
+  </div>
+
+  <div class="sheet" id="sheet-add" hidden>
+    <div class="grab"></div>
+    <h2>Add a PC</h2>
+    <ol class="steps">
+      <li>On that PC, start <b>Phone Remote</b> and open <b>Pair a phone</b>.</li>
+      <li>Pick the PC below and type the 6-digit code it shows.</li>
+    </ol>
+    <div id="peerList"></div>
+    <details><summary>Type the address instead</summary>
+      <input id="addUrl" type="url" inputmode="url" placeholder="https://my-pc.tailnet.ts.net:8443" autocapitalize="off" autocorrect="off">
+    </details>
+    <input id="addCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">
+    <button class="btn primary wide" id="addGo">Pair</button>
+    <p class="err" id="addErr"></p>
+  </div>
+
+  <div class="sheet" id="sheet-install" hidden>
+    <div class="grab"></div>
+    <h2>Paired ✓</h2>
+    <p id="installLead">Put the app on your home screen so it opens full screen and stays signed in.</p>
+    <ol class="steps" id="installSteps"></ol>
+    <button class="btn primary wide" id="installBtn" hidden>Install app</button>
+    <button class="btn ghost wide" id="installSkip">Continue in the browser</button>
+  </div>
+
+  <div class="sheet" id="sheet-face" hidden>
+    <div class="grab"></div>
+    <h2>Lock the app with Face ID?</h2>
+    <p>The app will ask for Face ID or your fingerprint when you open it, so nobody else can control your PCs from your unlocked phone. No codes to type.</p>
+    <button class="btn primary wide" id="faceYes">Turn on</button>
+    <button class="btn ghost wide" id="faceNo">Not now</button>
+  </div>
+
+  <div id="toast" hidden></div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
